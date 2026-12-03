@@ -1,0 +1,1272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PGA Tour Sim</title>
+<style>
+:root {
+  --bg: #0a1a0f;
+  --bg2: #0f2518;
+  --bg3: #142e1c;
+  --surface: #1a3d25;
+  --surface2: #1f4a2c;
+  --border: #2a5e38;
+  --green: #2ecc71;
+  --green-dim: #27ae60;
+  --green-bright: #39d97a;
+  --gold: #f0c040;
+  --gold-dim: #c8a030;
+  --white: #f0f4f1;
+  --muted: #8aab92;
+  --red: #e74c3c;
+  --blue: #3498db;
+  --text: #ddeee3;
+  --font: 'Georgia', serif;
+  --mono: 'Courier New', monospace;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #0a1a0f; --bg2: #0f2518; --bg3: #142e1c;
+    --surface: #1a3d25; --surface2: #1f4a2c; --border: #2a5e38;
+  }
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); }
+
+/* ── HEADER ── */
+#header {
+  background: var(--bg2);
+  border-bottom: 2px solid var(--border);
+  padding: 12px 20px;
+  display: flex; align-items: center; gap: 16px;
+  position: sticky; top: 0; z-index: 100;
+}
+#header h1 { font-size: 1.3rem; color: var(--gold); letter-spacing: 1px; }
+#header .tagline { font-size: 0.75rem; color: var(--muted); font-style: italic; }
+#nav { display: flex; gap: 8px; margin-left: auto; }
+.nav-btn {
+  background: var(--surface); border: 1px solid var(--border);
+  color: var(--text); padding: 6px 14px; border-radius: 4px;
+  cursor: pointer; font-size: 0.8rem; transition: all 0.15s;
+}
+.nav-btn:hover, .nav-btn.active { background: var(--green); color: #000; border-color: var(--green); }
+
+/* ── SCREENS ── */
+.screen { display: none; padding: 20px; max-width: 1200px; margin: 0 auto; }
+.screen.active { display: block; }
+
+/* ── PLAYER CARDS ── */
+.player-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px; margin-top: 16px;
+}
+.player-card {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+  position: relative;
+  overflow: hidden;
+}
+.player-card:hover { border-color: var(--green); transform: translateY(-2px); }
+.player-card.selected { border-color: var(--gold); background: var(--surface2); }
+.player-card.legend { border-color: var(--gold-dim); }
+.player-card.legend::before {
+  content: '★';
+  position: absolute; top: 6px; right: 8px;
+  color: var(--gold); font-size: 0.9rem;
+}
+.card-name { font-size: 0.95rem; font-weight: bold; color: var(--white); margin-bottom: 2px; }
+.card-country { font-size: 0.7rem; color: var(--muted); margin-bottom: 8px; }
+.overall-badge {
+  position: absolute; top: 10px; right: 10px;
+  background: var(--green); color: #000;
+  font-size: 1.1rem; font-weight: bold;
+  width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono);
+}
+.legend .overall-badge { background: var(--gold); }
+.rating-bars { display: flex; flex-direction: column; gap: 4px; }
+.rating-row { display: flex; align-items: center; gap: 6px; font-size: 0.65rem; }
+.rating-label { width: 48px; color: var(--muted); text-transform: uppercase; }
+.rating-bar { flex: 1; height: 5px; background: var(--bg); border-radius: 2px; overflow: hidden; }
+.rating-fill { height: 100%; border-radius: 2px; transition: width 0.3s; }
+.rating-val { width: 20px; text-align: right; color: var(--white); font-family: var(--mono); font-size: 0.65rem; }
+
+/* Rating color by value */
+.r-elite { background: var(--gold); }
+.r-high { background: var(--green); }
+.r-mid { background: #f39c12; }
+.r-low { background: var(--red); }
+
+/* ── FILTERS ── */
+.filter-bar {
+  display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.filter-bar input, .filter-bar select {
+  background: var(--surface); border: 1px solid var(--border);
+  color: var(--text); padding: 7px 12px; border-radius: 4px; font-size: 0.85rem;
+}
+.filter-bar input { flex: 1; min-width: 160px; }
+.pill-group { display: flex; gap: 6px; }
+.pill {
+  background: var(--surface); border: 1px solid var(--border);
+  color: var(--muted); padding: 5px 12px; border-radius: 20px;
+  cursor: pointer; font-size: 0.75rem; transition: all 0.15s;
+}
+.pill.active { background: var(--green); color: #000; border-color: var(--green); }
+.pill.legend-pill.active { background: var(--gold); border-color: var(--gold); }
+
+/* ── SELECTION INFO ── */
+.selection-bar {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 6px; padding: 12px 16px;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.sel-count { font-size: 0.85rem; color: var(--gold); font-weight: bold; }
+.sel-slots { display: flex; gap: 6px; flex-wrap: wrap; }
+.sel-slot {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 20px; padding: 3px 10px; font-size: 0.72rem;
+  display: flex; align-items: center; gap: 5px;
+}
+.sel-slot .remove { cursor: pointer; color: var(--red); font-weight: bold; }
+
+/* ── BUTTONS ── */
+.btn {
+  background: var(--green); color: #000;
+  border: none; border-radius: 5px; padding: 10px 22px;
+  font-size: 0.9rem; font-weight: bold; cursor: pointer;
+  transition: all 0.15s; font-family: var(--font);
+}
+.btn:hover { background: var(--green-bright); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-gold { background: var(--gold); }
+.btn-gold:hover { background: #f5d060; }
+.btn-red { background: var(--red); color: #fff; }
+.btn-sm { padding: 6px 14px; font-size: 0.78rem; }
+.btn-outline {
+  background: transparent; color: var(--green);
+  border: 1px solid var(--green); border-radius: 5px;
+  padding: 8px 18px; cursor: pointer; font-size: 0.85rem;
+  transition: all 0.15s;
+}
+.btn-outline:hover { background: var(--green); color: #000; }
+
+/* ── TOURNAMENT SETUP ── */
+.setup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 16px; }
+.setup-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 18px;
+}
+.setup-card h3 { color: var(--gold); margin-bottom: 14px; font-size: 1rem; }
+.form-group { margin-bottom: 14px; }
+.form-group label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; }
+.form-group select, .form-group input[type=number], .form-group input[type=text] {
+  width: 100%; background: var(--bg3); border: 1px solid var(--border);
+  color: var(--text); padding: 8px 12px; border-radius: 4px; font-size: 0.9rem;
+}
+.radio-group { display: flex; gap: 10px; }
+.radio-opt {
+  flex: 1; background: var(--bg3); border: 2px solid var(--border);
+  border-radius: 6px; padding: 10px; text-align: center; cursor: pointer;
+  transition: all 0.15s;
+}
+.radio-opt.active { border-color: var(--green); background: var(--surface2); }
+.radio-opt .label { font-size: 0.75rem; color: var(--muted); }
+.radio-opt .val { font-size: 1.1rem; color: var(--white); font-weight: bold; }
+
+/* ── SCORECARD / SIMULATION ── */
+.scorecard-wrap {
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.scorecard {
+  min-width: 900px;
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.78rem;
+}
+.scorecard th, .scorecard td {
+  padding: 8px 10px; border: 1px solid var(--border);
+  text-align: center; white-space: nowrap;
+}
+.scorecard th { background: var(--bg3); color: var(--gold); }
+.scorecard .hole-num { color: var(--muted); }
+.scorecard .par-row td { color: var(--muted); font-size: 0.7rem; }
+.scorecard td.eagle { background: #1a4a6e; color: #fff; border-radius: 50%; }
+.scorecard td.birdie { background: #1e6b3a; color: #fff; }
+.scorecard td.par-made { color: var(--text); }
+.scorecard td.bogey { color: #e67e22; }
+.scorecard td.double { color: var(--red); }
+.scorecard td.triple { color: #c0392b; font-weight: bold; }
+.score-to-par { font-weight: bold; }
+.score-under { color: var(--green); }
+.score-even { color: var(--muted); }
+.score-over { color: var(--red); }
+
+/* ── LEADERBOARD ── */
+.leaderboard {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; overflow: hidden;
+}
+.lb-header {
+  display: grid; grid-template-columns: 40px 1fr 70px 70px 70px 70px;
+  background: var(--bg3); padding: 10px 16px;
+  font-size: 0.72rem; color: var(--gold); font-weight: bold;
+  text-transform: uppercase;
+}
+.lb-row {
+  display: grid; grid-template-columns: 40px 1fr 70px 70px 70px 70px;
+  padding: 10px 16px; border-top: 1px solid var(--border);
+  align-items: center; transition: background 0.15s;
+}
+.lb-row:hover { background: var(--surface2); }
+.lb-row.highlight { background: rgba(240,192,64,0.08); }
+.lb-pos { font-size: 0.8rem; color: var(--muted); font-weight: bold; font-family: var(--mono); }
+.lb-pos.top3 { color: var(--gold); }
+.lb-name { font-size: 0.9rem; font-weight: bold; }
+.lb-name .is-legend { color: var(--gold-dim); font-size: 0.65rem; margin-left: 5px; }
+.lb-score { font-size: 0.85rem; font-family: var(--mono); font-weight: bold; }
+
+/* ── SIM VIEWER ── */
+#sim-panel {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 16px; margin-bottom: 16px;
+}
+.sim-info { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.sim-hole-badge {
+  background: var(--green); color: #000;
+  font-size: 1.2rem; font-weight: bold;
+  width: 50px; height: 50px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono); flex-shrink: 0;
+}
+.sim-commentary {
+  background: var(--bg3); border-left: 3px solid var(--green);
+  padding: 10px 14px; border-radius: 0 6px 6px 0;
+  font-style: italic; color: var(--text); font-size: 0.85rem;
+  min-height: 48px; flex: 1;
+}
+.sim-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+.speed-label { font-size: 0.75rem; color: var(--muted); }
+input[type=range] { accent-color: var(--green); }
+
+/* ── HOLE VISUAL ── */
+.hole-visual {
+  width: 100%; height: 110px;
+  background: linear-gradient(135deg, #0d3b1a 0%, #1a5c2a 50%, #0d3b1a 100%);
+  border-radius: 8px; position: relative; overflow: hidden;
+  margin-bottom: 10px;
+}
+.fairway {
+  position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+  width: 60px; height: 100%;
+  background: linear-gradient(to top, #2a7d3a, #1a5c2a);
+  clip-path: polygon(20% 100%, 80% 100%, 65% 0%, 35% 0%);
+}
+.tee-box {
+  position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+  width: 30px; height: 12px; background: #3a9c4a; border-radius: 4px;
+}
+.hole-pin {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+  width: 4px; height: 24px; background: #fff;
+}
+.hole-pin::after {
+  content: ''; position: absolute; top: 0; left: 4px;
+  width: 12px; height: 8px; background: var(--red);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.shot-dot {
+  position: absolute; width: 8px; height: 8px; border-radius: 50%;
+  transform: translate(-50%, -50%);
+  transition: all 0.4s ease-out;
+}
+
+/* ── CREATE PLAYER ── */
+.create-form {
+  max-width: 600px; margin: 0 auto;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 24px;
+}
+.create-form h2 { color: var(--gold); margin-bottom: 20px; }
+.rating-slider { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.rating-slider label { width: 90px; font-size: 0.8rem; color: var(--muted); text-transform: uppercase; }
+.rating-slider input[type=range] { flex: 1; }
+.rating-slider .rval {
+  width: 32px; text-align: right; font-family: var(--mono);
+  font-size: 0.95rem; font-weight: bold; color: var(--white);
+}
+.overall-preview {
+  text-align: center; margin: 16px 0;
+  font-size: 3rem; font-weight: bold; color: var(--gold);
+  font-family: var(--mono);
+}
+.overall-preview .label { font-size: 0.75rem; color: var(--muted); display: block; font-family: var(--font); }
+
+/* ── UTILITY ── */
+.section-title {
+  font-size: 1.1rem; color: var(--gold);
+  border-bottom: 1px solid var(--border); padding-bottom: 8px;
+  margin-bottom: 16px; display: flex; align-items: center; gap: 10px;
+}
+.badge {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 20px; padding: 3px 10px; font-size: 0.7rem; color: var(--muted);
+}
+.flex { display: flex; }
+.gap-10 { gap: 10px; }
+.gap-16 { gap: 16px; }
+.mt-16 { margin-top: 16px; }
+.mb-16 { margin-bottom: 16px; }
+.muted { color: var(--muted); }
+.gold { color: var(--gold); }
+.green { color: var(--green); }
+
+.toast {
+  position: fixed; bottom: 20px; right: 20px;
+  background: var(--green); color: #000;
+  padding: 12px 20px; border-radius: 6px; font-weight: bold;
+  animation: fadeout 2.5s forwards; z-index: 999;
+}
+@keyframes fadeout { 0%,70%{opacity:1} 100%{opacity:0} }
+
+/* ── HOLE RESULTS ── */
+.hole-result-row {
+  display: flex; gap: 8px; align-items: center;
+  padding: 6px 0; border-bottom: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+.hr-name { flex: 1; font-weight: bold; }
+.hr-strokes { font-family: var(--mono); font-weight: bold; width: 24px; text-align: center; }
+.hr-desc { color: var(--muted); flex: 2; font-style: italic; }
+.hr-result { width: 60px; text-align: right; font-weight: bold; font-family: var(--mono); }
+
+/* ── PROGRESS BAR ── */
+.progress-bar {
+  height: 6px; background: var(--bg3); border-radius: 3px;
+  overflow: hidden; margin: 8px 0;
+}
+.progress-fill {
+  height: 100%; background: var(--green);
+  border-radius: 3px; transition: width 0.3s;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+@media (max-width: 700px) {
+  .setup-grid { grid-template-columns: 1fr; }
+  .lb-header, .lb-row { grid-template-columns: 36px 1fr 60px 60px; }
+  .lb-header .hide-sm, .lb-row .hide-sm { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div>
+    <h1>⛳ PGA TOUR SIM</h1>
+    <div class="tagline">Statistical Golf Simulation</div>
+  </div>
+  <nav id="nav">
+    <button class="nav-btn active" onclick="showScreen('roster')">Roster</button>
+    <button class="nav-btn" onclick="showScreen('setup')">Tournament</button>
+    <button class="nav-btn" onclick="showScreen('create')">Create Player</button>
+    <button class="nav-btn" onclick="showScreen('results')">Results</button>
+  </nav>
+</div>
+
+<!-- ══ ROSTER SCREEN ══ -->
+<div id="screen-roster" class="screen active">
+  <div class="section-title">
+    Player Roster
+    <span class="badge" id="roster-count">130 players</span>
+    <span class="badge">Select 2–50 for a tournament</span>
+  </div>
+  <div class="filter-bar">
+    <input type="text" id="search-input" placeholder="Search players…" oninput="filterPlayers()">
+    <div class="pill-group">
+      <span class="pill active" data-filter="all" onclick="setFilter('all',this)">All</span>
+      <span class="pill" data-filter="current" onclick="setFilter('current',this)">PGA Tour (100)</span>
+      <span class="pill legend-pill" data-filter="legend" onclick="setFilter('legend',this)">★ Legends (30)</span>
+      <span class="pill" data-filter="custom" onclick="setFilter('custom',this)">Custom</span>
+    </div>
+  </div>
+  <div class="selection-bar">
+    <span class="sel-count" id="sel-count">0 selected</span>
+    <div class="sel-slots" id="sel-slots"></div>
+    <button class="btn btn-sm" onclick="clearSelection()">Clear</button>
+    <button class="btn btn-gold btn-sm" onclick="goToSetup()" id="go-setup-btn" disabled>Set Up Tournament →</button>
+  </div>
+  <div class="player-grid" id="player-grid"></div>
+</div>
+
+<!-- ══ SETUP SCREEN ══ -->
+<div id="screen-setup" class="screen">
+  <div class="section-title">Tournament Setup</div>
+  <div class="setup-grid">
+    <div class="setup-card">
+      <h3>Format</h3>
+      <div class="form-group">
+        <label>Mode</label>
+        <div class="radio-group">
+          <div class="radio-opt active" id="mode-1v1" onclick="setMode('1v1')">
+            <div class="val">1v1</div>
+            <div class="label">Match Play</div>
+          </div>
+          <div class="radio-opt" id="mode-tourney" onclick="setMode('tournament')">
+            <div class="val">🏆</div>
+            <div class="label">Tournament</div>
+          </div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Holes</label>
+        <div class="radio-group">
+          <div class="radio-opt" id="holes-9" onclick="setHoles(9)">
+            <div class="val">9</div>
+            <div class="label">Front/Back</div>
+          </div>
+          <div class="radio-opt active" id="holes-18" onclick="setHoles(18)">
+            <div class="val">18</div>
+            <div class="label">Full Round</div>
+          </div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Rounds</label>
+        <div class="radio-group">
+          <div class="radio-opt active" id="rounds-1" onclick="setRounds(1)">
+            <div class="val">1</div>
+          </div>
+          <div class="radio-opt" id="rounds-2" onclick="setRounds(2)">
+            <div class="val">2</div>
+          </div>
+          <div class="radio-opt" id="rounds-4" onclick="setRounds(4)">
+            <div class="val">4</div>
+          </div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Sim Speed</label>
+        <div class="radio-group">
+          <div class="radio-opt" id="speed-hole" onclick="setSimSpeed('hole')">
+            <div class="val">9</div>
+            <div class="label">9 at a time</div>
+          </div>
+          <div class="radio-opt active" id="speed-one" onclick="setSimSpeed('one')">
+            <div class="val">1</div>
+            <div class="label">Hole by hole</div>
+          </div>
+          <div class="radio-opt" id="speed-watch" onclick="setSimSpeed('watch')">
+            <div class="val">▶</div>
+            <div class="label">Watch live</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="setup-card">
+      <h3>Course</h3>
+      <div class="form-group">
+        <label>Course</label>
+        <select id="course-select" onchange="setCourse()"></select>
+      </div>
+      <div id="course-info" style="font-size:0.8rem; color:var(--muted); line-height:1.6;"></div>
+      <h3 style="margin-top:16px;">Players Selected</h3>
+      <div id="setup-player-list" style="font-size:0.8rem; color:var(--muted); max-height:150px; overflow-y:auto;"></div>
+      <div style="margin-top:16px; display:flex; gap:10px;">
+        <button class="btn-outline" onclick="showScreen('roster')">← Edit Players</button>
+        <button class="btn btn-gold" onclick="startTournament()">Start ⛳</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ CREATE PLAYER SCREEN ══ -->
+<div id="screen-create" class="screen">
+  <div class="section-title">Create Player</div>
+  <div class="create-form">
+    <div class="form-group">
+      <label>Player Name</label>
+      <input type="text" id="cp-name" placeholder="Enter full name…">
+    </div>
+    <div class="form-group">
+      <label>Country / Flag</label>
+      <input type="text" id="cp-country" placeholder="e.g. 🇺🇸 USA">
+    </div>
+    <div class="overall-preview" id="cp-overall">
+      <span class="label">Overall Rating</span>
+      88
+    </div>
+    <div id="cp-sliders"></div>
+    <div class="form-group" style="margin-top:16px;">
+      <label>Player Type</label>
+      <div class="radio-group">
+        <div class="radio-opt active" id="cp-type-current" onclick="setCPType('current')">
+          <div class="val">PGA</div>
+          <div class="label">Current Tour</div>
+        </div>
+        <div class="radio-opt" id="cp-type-legend" onclick="setCPType('legend')">
+          <div class="val">★</div>
+          <div class="label">Legend (0–100)</div>
+        </div>
+      </div>
+    </div>
+    <button class="btn btn-gold" onclick="createPlayer()" style="width:100%; margin-top:12px;">Add to Roster</button>
+  </div>
+</div>
+
+<!-- ══ RESULTS SCREEN ══ -->
+<div id="screen-results" class="screen">
+  <div id="sim-panel" style="display:none;">
+    <div class="sim-info">
+      <div class="sim-hole-badge" id="sim-hole-num">1</div>
+      <div>
+        <div style="font-size:0.75rem; color:var(--muted); margin-bottom:3px;" id="sim-hole-desc">Hole 1 — Par 4 — 420 yds</div>
+        <div class="progress-bar" style="width:220px;">
+          <div class="progress-fill" id="sim-progress" style="width:0%"></div>
+        </div>
+      </div>
+      <div class="sim-commentary" id="sim-commentary">Simulation ready…</div>
+    </div>
+    <div class="sim-controls">
+      <button class="btn btn-sm" id="sim-next-btn" onclick="simNextHole()">Next Hole →</button>
+      <button class="btn btn-sm" onclick="simNext9()">Skip 9 →</button>
+      <button class="btn btn-sm btn-gold" onclick="simAll()">Finish Round</button>
+      <span class="speed-label">Speed:</span>
+      <input type="range" id="sim-speed" min="100" max="1800" value="800" style="width:100px;">
+      <span style="font-size:0.75rem; color:var(--muted);" id="speed-label">Medium</span>
+    </div>
+  </div>
+
+  <div style="display:flex; gap:16px; align-items:center; flex-wrap:wrap; margin-bottom:16px;">
+    <div class="section-title" style="margin-bottom:0; border:0; padding:0;" id="results-title">Tournament Results</div>
+    <button class="btn btn-sm" onclick="showScreen('setup')">New Tournament</button>
+  </div>
+
+  <div style="display:flex; gap:16px; flex-wrap:wrap;">
+    <div style="flex:1; min-width:300px;">
+      <div class="leaderboard">
+        <div class="lb-header">
+          <span>Pos</span><span>Player</span>
+          <span class="hide-sm">R1</span><span class="hide-sm">R2</span>
+          <span>Total</span><span>To Par</span>
+        </div>
+        <div id="leaderboard-rows"></div>
+      </div>
+    </div>
+    <div style="width:360px;">
+      <div id="hole-by-hole-wrap" style="display:none;">
+        <div class="section-title" style="font-size:0.9rem;">
+          Hole-by-Hole: <span id="hbh-name" style="color:var(--white)"></span>
+        </div>
+        <div class="scorecard-wrap">
+          <table class="scorecard" id="hbh-table"></table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="hole-feed" style="margin-top:16px; max-height:300px; overflow-y:auto;"></div>
+</div>
+
+<script>
+// ══════════════════════════════════════════
+// DATA
+// ══════════════════════════════════════════
+const COURSES = [
+  { name:"Augusta National",par:[4,5,4,3,4,3,4,5,4,4,3,5,4,4,5,3,4,4],yds:[445,575,350,240,455,180,450,570,460,495,160,510,510,440,530,170,440,465] },
+  { name:"Pebble Beach",par:[4,5,4,4,3,5,3,4,4,4,3,4,4,5,4,4,3,5],yds:[381,502,388,331,186,523,106,431,464,446,380,202,399,573,397,403,178,543] },
+  { name:"TPC Sawgrass",par:[4,5,4,4,3,4,4,3,5,4,3,4,4,5,3,5,4,4],yds:[423,532,177,384,166,393,442,237,583,424,151,358,181,467,137,497,223,440] },
+  { name:"St Andrews Old Course",par:[4,4,4,4,5,4,4,3,4,4,3,4,4,5,4,4,4,4],yds:[376,453,397,480,568,416,371,166,352,380,172,316,425,567,456,382,463,357] },
+  { name:"Bethpage Black",par:[4,4,3,5,4,5,4,3,4,4,3,4,4,3,4,4,5,4],yds:[430,389,230,517,478,650,435,210,434,492,435,430,431,160,452,478,544,411] },
+  { name:"Torrey Pines South",par:[4,4,3,4,5,3,4,5,4,4,4,3,5,4,3,4,5,4],yds:[453,389,186,490,573,154,461,560,377,448,224,501,462,180,452,566,427,0] },
+];
+
+const CURRENT_PLAYERS = [
+  { name:"Scottie Scheffler", country:"🇺🇸 USA", ratings:{driving:97,irons:95,putting:88,accuracy:95,clutch:96}, legend:false },
+  { name:"Rory McIlroy", country:"🇬🇧 NIR", ratings:{driving:98,irons:90,putting:82,accuracy:88,clutch:91}, legend:false },
+  { name:"Xander Schauffele", country:"🇺🇸 USA", ratings:{driving:91,irons:92,putting:87,accuracy:90,clutch:93}, legend:false },
+  { name:"Collin Morikawa", country:"🇺🇸 USA", ratings:{driving:85,irons:97,putting:84,accuracy:94,clutch:89}, legend:false },
+  { name:"Wyndham Clark", country:"🇺🇸 USA", ratings:{driving:94,irons:85,putting:83,accuracy:86,clutch:84}, legend:false },
+  { name:"Viktor Hovland", country:"🇳🇴 NOR", ratings:{driving:90,irons:89,putting:80,accuracy:87,clutch:85}, legend:false },
+  { name:"Jon Rahm", country:"🇪🇸 ESP", ratings:{driving:92,irons:91,putting:85,accuracy:89,clutch:92}, legend:false },
+  { name:"Patrick Cantlay", country:"🇺🇸 USA", ratings:{driving:88,irons:88,putting:92,accuracy:91,clutch:90}, legend:false },
+  { name:"Hideki Matsuyama", country:"🇯🇵 JPN", ratings:{driving:89,irons:90,putting:83,accuracy:88,clutch:86}, legend:false },
+  { name:"Tommy Fleetwood", country:"🇬🇧 ENG", ratings:{driving:85,irons:91,putting:85,accuracy:89,clutch:84}, legend:false },
+  { name:"Justin Thomas", country:"🇺🇸 USA", ratings:{driving:91,irons:88,putting:83,accuracy:87,clutch:88}, legend:false },
+  { name:"Brooks Koepka", country:"🇺🇸 USA", ratings:{driving:93,irons:86,putting:80,accuracy:84,clutch:94}, legend:false },
+  { name:"Jordan Spieth", country:"🇺🇸 USA", ratings:{driving:83,irons:84,putting:94,accuracy:85,clutch:91}, legend:false },
+  { name:"Tony Finau", country:"🇺🇸 USA", ratings:{driving:95,irons:84,putting:76,accuracy:83,clutch:82}, legend:false },
+  { name:"Shane Lowry", country:"🇮🇪 IRL", ratings:{driving:84,irons:86,putting:84,accuracy:86,clutch:85}, legend:false },
+  { name:"Dustin Johnson", country:"🇺🇸 USA", ratings:{driving:96,irons:84,putting:78,accuracy:83,clutch:85}, legend:false },
+  { name:"Bryson DeChambeau", country:"🇺🇸 USA", ratings:{driving:99,irons:82,putting:79,accuracy:78,clutch:84}, legend:false },
+  { name:"Sam Burns", country:"🇺🇸 USA", ratings:{driving:87,irons:85,putting:85,accuracy:86,clutch:82}, legend:false },
+  { name:"Jason Day", country:"🇦🇺 AUS", ratings:{driving:88,irons:86,putting:88,accuracy:86,clutch:85}, legend:false },
+  { name:"Keegan Bradley", country:"🇺🇸 USA", ratings:{driving:85,irons:82,putting:84,accuracy:84,clutch:83}, legend:false },
+  { name:"Corey Conners", country:"🇨🇦 CAN", ratings:{driving:84,irons:91,putting:76,accuracy:91,clutch:78}, legend:false },
+  { name:"Chris Kirk", country:"🇺🇸 USA", ratings:{driving:82,irons:83,putting:83,accuracy:83,clutch:81}, legend:false },
+  { name:"Sahith Theegala", country:"🇺🇸 USA", ratings:{driving:89,irons:84,putting:81,accuracy:85,clutch:83}, legend:false },
+  { name:"Harris English", country:"🇺🇸 USA", ratings:{driving:85,irons:83,putting:82,accuracy:83,clutch:80}, legend:false },
+  { name:"Eric Cole", country:"🇺🇸 USA", ratings:{driving:86,irons:85,putting:84,accuracy:85,clutch:82}, legend:false },
+  { name:"Adam Scott", country:"🇦🇺 AUS", ratings:{driving:88,irons:87,putting:82,accuracy:87,clutch:83}, legend:false },
+  { name:"Christiaan Bezuidenhout", country:"🇿🇦 RSA", ratings:{driving:83,irons:84,putting:82,accuracy:84,clutch:80}, legend:false },
+  { name:"Keith Mitchell", country:"🇺🇸 USA", ratings:{driving:91,irons:81,putting:78,accuracy:81,clutch:78}, legend:false },
+  { name:"Matt Fitzpatrick", country:"🇬🇧 ENG", ratings:{driving:82,irons:88,putting:83,accuracy:92,clutch:85}, legend:false },
+  { name:"Sungjae Im", country:"🇰🇷 KOR", ratings:{driving:86,irons:85,putting:82,accuracy:85,clutch:81}, legend:false },
+  { name:"Denny McCarthy", country:"🇺🇸 USA", ratings:{driving:79,irons:80,putting:92,accuracy:83,clutch:80}, legend:false },
+  { name:"Cameron Smith", country:"🇦🇺 AUS", ratings:{driving:84,irons:86,putting:91,accuracy:85,clutch:87}, legend:false },
+  { name:"Tom Kim", country:"🇰🇷 KOR", ratings:{driving:87,irons:84,putting:82,accuracy:84,clutch:83}, legend:false },
+  { name:"K.H. Lee", country:"🇰🇷 KOR", ratings:{driving:85,irons:83,putting:83,accuracy:84,clutch:81}, legend:false },
+  { name:"Si Woo Kim", country:"🇰🇷 KOR", ratings:{driving:84,irons:82,putting:81,accuracy:83,clutch:80}, legend:false },
+  { name:"Sepp Straka", country:"🇦🇹 AUT", ratings:{driving:84,irons:83,putting:82,accuracy:83,clutch:80}, legend:false },
+  { name:"Lucas Glover", country:"🇺🇸 USA", ratings:{driving:83,irons:83,putting:85,accuracy:83,clutch:82}, legend:false },
+  { name:"Emiliano Grillo", country:"🇦🇷 ARG", ratings:{driving:84,irons:84,putting:81,accuracy:85,clutch:79}, legend:false },
+  { name:"J.T. Poston", country:"🇺🇸 USA", ratings:{driving:81,irons:82,putting:84,accuracy:83,clutch:80}, legend:false },
+  { name:"Maverick McNealy", country:"🇺🇸 USA", ratings:{driving:85,irons:82,putting:80,accuracy:82,clutch:79}, legend:false },
+  { name:"Callum Tarren", country:"🇬🇧 ENG", ratings:{driving:86,irons:81,putting:79,accuracy:82,clutch:78}, legend:false },
+  { name:"Nico Echavarria", country:"🇨🇴 COL", ratings:{driving:87,irons:81,putting:78,accuracy:81,clutch:79}, legend:false },
+  { name:"Davis Thompson", country:"🇺🇸 USA", ratings:{driving:85,irons:82,putting:80,accuracy:82,clutch:80}, legend:false },
+  { name:"Alejandro Tosti", country:"🇦🇷 ARG", ratings:{driving:84,irons:81,putting:80,accuracy:82,clutch:79}, legend:false },
+  { name:"Austin Eckroat", country:"🇺🇸 USA", ratings:{driving:83,irons:81,putting:80,accuracy:82,clutch:79}, legend:false },
+  { name:"Neal Shipley", country:"🇺🇸 USA", ratings:{driving:84,irons:82,putting:79,accuracy:82,clutch:78}, legend:false },
+  { name:"Jackson Suber", country:"🇺🇸 USA", ratings:{driving:83,irons:80,putting:79,accuracy:81,clutch:77}, legend:false },
+  { name:"Ben Griffin", country:"🇺🇸 USA", ratings:{driving:82,irons:81,putting:81,accuracy:82,clutch:79}, legend:false },
+  { name:"Taylor Moore", country:"🇺🇸 USA", ratings:{driving:83,irons:80,putting:80,accuracy:81,clutch:78}, legend:false },
+  { name:"Scott Stallings", country:"🇺🇸 USA", ratings:{driving:82,irons:80,putting:79,accuracy:80,clutch:78}, legend:false },
+  { name:"Joel Dahmen", country:"🇺🇸 USA", ratings:{driving:81,irons:79,putting:81,accuracy:80,clutch:77}, legend:false },
+  { name:"Andrew Novak", country:"🇺🇸 USA", ratings:{driving:82,irons:80,putting:80,accuracy:81,clutch:78}, legend:false },
+  { name:"Matti Schmid", country:"🇩🇪 GER", ratings:{driving:84,irons:81,putting:78,accuracy:81,clutch:77}, legend:false },
+  { name:"Carl Yuan", country:"🇨🇳 CHN", ratings:{driving:83,irons:82,putting:79,accuracy:82,clutch:78}, legend:false },
+  { name:"Pierceson Coody", country:"🇺🇸 USA", ratings:{driving:84,irons:81,putting:78,accuracy:81,clutch:77}, legend:false },
+  { name:"Danny Willett", country:"🇬🇧 ENG", ratings:{driving:82,irons:83,putting:80,accuracy:83,clutch:80}, legend:false },
+  { name:"Justin Rose", country:"🇬🇧 ENG", ratings:{driving:83,irons:85,putting:81,accuracy:85,clutch:82}, legend:false },
+  { name:"Ian Poulter", country:"🇬🇧 ENG", ratings:{driving:81,irons:81,putting:83,accuracy:82,clutch:85}, legend:false },
+  { name:"Bubba Watson", country:"🇺🇸 USA", ratings:{driving:94,irons:79,putting:76,accuracy:72,clutch:84}, legend:false },
+  { name:"Webb Simpson", country:"🇺🇸 USA", ratings:{driving:80,irons:81,putting:85,accuracy:82,clutch:81}, legend:false },
+  { name:"Kevin Na", country:"🇺🇸 USA", ratings:{driving:79,irons:80,putting:87,accuracy:82,clutch:81}, legend:false },
+  { name:"Harold Varner III", country:"🇺🇸 USA", ratings:{driving:85,irons:79,putting:78,accuracy:80,clutch:78}, legend:false },
+  { name:"Brendan Steele", country:"🇺🇸 USA", ratings:{driving:82,irons:79,putting:79,accuracy:80,clutch:77}, legend:false },
+  { name:"Nate Lashley", country:"🇺🇸 USA", ratings:{driving:83,irons:79,putting:78,accuracy:79,clutch:76}, legend:false },
+  { name:"Chesson Hadley", country:"🇺🇸 USA", ratings:{driving:81,irons:78,putting:79,accuracy:79,clutch:76}, legend:false },
+  { name:"Robert Streb", country:"🇺🇸 USA", ratings:{driving:80,irons:78,putting:80,accuracy:79,clutch:77}, legend:false },
+  { name:"Brandt Snedeker", country:"🇺🇸 USA", ratings:{driving:79,irons:79,putting:88,accuracy:80,clutch:80}, legend:false },
+  { name:"Kevin Streelman", country:"🇺🇸 USA", ratings:{driving:80,irons:78,putting:81,accuracy:79,clutch:77}, legend:false },
+  { name:"Ted Potter Jr.", country:"🇺🇸 USA", ratings:{driving:81,irons:77,putting:78,accuracy:78,clutch:75}, legend:false },
+  { name:"Scott Brown", country:"🇺🇸 USA", ratings:{driving:80,irons:77,putting:78,accuracy:78,clutch:75}, legend:false },
+  { name:"Chad Ramey", country:"🇺🇸 USA", ratings:{driving:82,irons:78,putting:77,accuracy:79,clutch:75}, legend:false },
+  { name:"Michael Kim", country:"🇺🇸 USA", ratings:{driving:79,irons:77,putting:78,accuracy:78,clutch:74}, legend:false },
+  { name:"Trevor Cone", country:"🇺🇸 USA", ratings:{driving:80,irons:76,putting:77,accuracy:78,clutch:74}, legend:false },
+  { name:"Sam Ryder", country:"🇺🇸 USA", ratings:{driving:79,irons:77,putting:76,accuracy:77,clutch:74}, legend:false },
+  { name:"Greyson Sigg", country:"🇺🇸 USA", ratings:{driving:79,irons:76,putting:77,accuracy:77,clutch:73}, legend:false },
+  { name:"Nelson Ledesma", country:"🇦🇷 ARG", ratings:{driving:80,irons:76,putting:76,accuracy:77,clutch:73}, legend:false },
+  { name:"Rhein Gibson", country:"🇦🇺 AUS", ratings:{driving:83,irons:74,putting:74,accuracy:76,clutch:72}, legend:false },
+  { name:"Martin Trainer", country:"🇺🇸 USA", ratings:{driving:79,irons:75,putting:76,accuracy:77,clutch:72}, legend:false },
+  { name:"Scott Piercy", country:"🇺🇸 USA", ratings:{driving:82,irons:76,putting:75,accuracy:77,clutch:73}, legend:false },
+  { name:"Chris Stroud", country:"🇺🇸 USA", ratings:{driving:79,irons:75,putting:76,accuracy:76,clutch:72}, legend:false },
+  { name:"Derek Ernst", country:"🇺🇸 USA", ratings:{driving:80,irons:74,putting:74,accuracy:75,clutch:71}, legend:false },
+  { name:"Kyle Stanley", country:"🇺🇸 USA", ratings:{driving:82,irons:76,putting:74,accuracy:77,clutch:73}, legend:false },
+  { name:"Rob Oppenheim", country:"🇺🇸 USA", ratings:{driving:78,irons:74,putting:75,accuracy:76,clutch:71}, legend:false },
+  { name:"Doug Ghim", country:"🇺🇸 USA", ratings:{driving:81,irons:76,putting:74,accuracy:77,clutch:72}, legend:false },
+  { name:"Ted Purdy", country:"🇺🇸 USA", ratings:{driving:79,irons:74,putting:74,accuracy:75,clutch:70}, legend:false },
+  { name:"Omar Uresti", country:"🇺🇸 USA", ratings:{driving:77,irons:73,putting:73,accuracy:74,clutch:70}, legend:false },
+  { name:"Fabian Gomez", country:"🇦🇷 ARG", ratings:{driving:79,irons:74,putting:73,accuracy:75,clutch:71}, legend:false },
+  { name:"Roberto Castro", country:"🇺🇸 USA", ratings:{driving:78,irons:73,putting:73,accuracy:74,clutch:70}, legend:false },
+  { name:"Colt Knost", country:"🇺🇸 USA", ratings:{driving:76,irons:73,putting:74,accuracy:74,clutch:70}, legend:false },
+  { name:"Kim Kaufman", country:"🇺🇸 USA", ratings:{driving:77,irons:72,putting:72,accuracy:74,clutch:69}, legend:false },
+  { name:"Tommy Gainey", country:"🇺🇸 USA", ratings:{driving:82,irons:71,putting:71,accuracy:72,clutch:68}, legend:false },
+  { name:"Edward Loar", country:"🇺🇸 USA", ratings:{driving:76,irons:71,putting:71,accuracy:73,clutch:68}, legend:false },
+  { name:"Gregory Havret", country:"🇫🇷 FRA", ratings:{driving:77,irons:72,putting:71,accuracy:73,clutch:69}, legend:false },
+  { name:"Ricky Barnes", country:"🇺🇸 USA", ratings:{driving:79,irons:71,putting:70,accuracy:72,clutch:68}, legend:false },
+  { name:"Stephen Leaney", country:"🇦🇺 AUS", ratings:{driving:76,irons:71,putting:70,accuracy:72,clutch:68}, legend:false },
+  { name:"Scott McCarron", country:"🇺🇸 USA", ratings:{driving:75,irons:71,putting:72,accuracy:72,clutch:68}, legend:false },
+  { name:"Richard Johnson", country:"🇺🇸 USA", ratings:{driving:75,irons:70,putting:70,accuracy:71,clutch:67}, legend:false },
+  { name:"Joe Durant", country:"🇺🇸 USA", ratings:{driving:74,irons:70,putting:70,accuracy:71,clutch:67}, legend:false },
+];
+
+const LEGEND_PLAYERS = [
+  { name:"Tiger Woods", country:"🇺🇸 USA", ratings:{driving:98,irons:99,putting:99,accuracy:97,clutch:100}, legend:true },
+  { name:"Jack Nicklaus", country:"🇺🇸 USA", ratings:{driving:91,irons:97,putting:95,accuracy:96,clutch:100}, legend:true },
+  { name:"Ben Hogan", country:"🇺🇸 USA", ratings:{driving:89,irons:100,putting:88,accuracy:100,clutch:97}, legend:true },
+  { name:"Sam Snead", country:"🇺🇸 USA", ratings:{driving:94,irons:93,putting:91,accuracy:93,clutch:94}, legend:true },
+  { name:"Arnold Palmer", country:"🇺🇸 USA", ratings:{driving:91,irons:90,putting:89,accuracy:88,clutch:98}, legend:true },
+  { name:"Gary Player", country:"🇿🇦 RSA", ratings:{driving:85,irons:90,putting:88,accuracy:90,clutch:95}, legend:true },
+  { name:"Tom Watson", country:"🇺🇸 USA", ratings:{driving:87,irons:91,putting:92,accuracy:90,clutch:94}, legend:true },
+  { name:"Nick Faldo", country:"🇬🇧 ENG", ratings:{driving:86,irons:94,putting:88,accuracy:94,clutch:92}, legend:true },
+  { name:"Seve Ballesteros", country:"🇪🇸 ESP", ratings:{driving:88,irons:88,putting:91,accuracy:82,clutch:97}, legend:true },
+  { name:"Greg Norman", country:"🇦🇺 AUS", ratings:{driving:94,irons:89,putting:83,accuracy:87,clutch:84}, legend:true },
+  { name:"Ernie Els", country:"🇿🇦 RSA", ratings:{driving:91,irons:90,putting:85,accuracy:89,clutch:87}, legend:true },
+  { name:"Vijay Singh", country:"🇫🇯 FIJ", ratings:{driving:90,irons:89,putting:84,accuracy:88,clutch:86}, legend:true },
+  { name:"Phil Mickelson", country:"🇺🇸 USA", ratings:{driving:88,irons:88,putting:87,accuracy:80,clutch:92}, legend:true },
+  { name:"Lee Trevino", country:"🇺🇸 USA", ratings:{driving:84,irons:91,putting:88,accuracy:93,clutch:93}, legend:true },
+  { name:"Johnny Miller", country:"🇺🇸 USA", ratings:{driving:85,irons:95,putting:84,accuracy:94,clutch:90}, legend:true },
+  { name:"Hale Irwin", country:"🇺🇸 USA", ratings:{driving:83,irons:88,putting:85,accuracy:91,clutch:88}, legend:true },
+  { name:"Curtis Strange", country:"🇺🇸 USA", ratings:{driving:84,irons:87,putting:84,accuracy:88,clutch:87}, legend:true },
+  { name:"Payne Stewart", country:"🇺🇸 USA", ratings:{driving:85,irons:87,putting:86,accuracy:87,clutch:89}, legend:true },
+  { name:"Nick Price", country:"🇿🇼 ZIM", ratings:{driving:87,irons:90,putting:86,accuracy:89,clutch:88}, legend:true },
+  { name:"Fred Couples", country:"🇺🇸 USA", ratings:{driving:91,irons:87,putting:84,accuracy:85,clutch:86}, legend:true },
+  { name:"Davis Love III", country:"🇺🇸 USA", ratings:{driving:92,irons:85,putting:83,accuracy:84,clutch:84}, legend:true },
+  { name:"Larry Nelson", country:"🇺🇸 USA", ratings:{driving:82,irons:85,putting:85,accuracy:87,clutch:88}, legend:true },
+  { name:"Bob Charles", country:"🇳🇿 NZL", ratings:{driving:80,irons:84,putting:94,accuracy:84,clutch:86}, legend:true },
+  { name:"Billy Casper", country:"🇺🇸 USA", ratings:{driving:82,irons:87,putting:95,accuracy:88,clutch:89}, legend:true },
+  { name:"Walter Hagen", country:"🇺🇸 USA", ratings:{driving:83,irons:86,putting:90,accuracy:83,clutch:95}, legend:true },
+  { name:"Bobby Jones", country:"🇺🇸 USA", ratings:{driving:84,irons:91,putting:89,accuracy:93,clutch:96}, legend:true },
+  { name:"Gene Sarazen", country:"🇺🇸 USA", ratings:{driving:82,irons:88,putting:87,accuracy:88,clutch:91}, legend:true },
+  { name:"Byron Nelson", country:"🇺🇸 USA", ratings:{driving:85,irons:95,putting:88,accuracy:96,clutch:92}, legend:true },
+  { name:"Tom Kite", country:"🇺🇸 USA", ratings:{driving:82,irons:86,putting:87,accuracy:90,clutch:86}, legend:true },
+  { name:"Ray Floyd", country:"🇺🇸 USA", ratings:{driving:83,irons:85,putting:86,accuracy:84,clutch:92}, legend:true },
+];
+
+// ══════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════
+let allPlayers = [...CURRENT_PLAYERS, ...LEGEND_PLAYERS];
+let customPlayers = [];
+let selectedPlayers = [];
+let filterMode = 'all';
+let gameConfig = { mode:'tournament', holes:18, rounds:1, simSpeed:'one', course: COURSES[0] };
+let tourney = null;
+let simHole = 0;
+let simWatching = false;
+let watchInterval = null;
+
+function getOverall(ratings, isLegend) {
+  const vals = Object.values(ratings);
+  const avg = vals.reduce((a,b)=>a+b,0)/vals.length;
+  return Math.round(avg);
+}
+
+function ratingColor(v) {
+  if (v >= 95) return 'r-elite';
+  if (v >= 85) return 'r-high';
+  if (v >= 70) return 'r-mid';
+  return 'r-low';
+}
+
+// ══════════════════════════════════════════
+// SCREENS
+// ══════════════════════════════════════════
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('screen-'+name).classList.add('active');
+  const idx = {roster:0,setup:1,create:2,results:3}[name];
+  document.querySelectorAll('.nav-btn')[idx]?.classList.add('active');
+  if (name==='setup') renderSetupScreen();
+  if (name==='results' && tourney) renderLeaderboard();
+}
+
+// ══════════════════════════════════════════
+// ROSTER
+// ══════════════════════════════════════════
+function renderRoster() {
+  const grid = document.getElementById('player-grid');
+  const search = document.getElementById('search-input').value.toLowerCase();
+  const all = [...allPlayers, ...customPlayers];
+  let list = all.filter(p=>{
+    if (filterMode==='current' && (p.legend || p.custom)) return false;
+    if (filterMode==='legend' && !p.legend) return false;
+    if (filterMode==='custom' && !p.custom) return false;
+    if (search && !p.name.toLowerCase().includes(search)) return false;
+    return true;
+  });
+  grid.innerHTML = list.map((p,i)=>{
+    const ov = getOverall(p.ratings, p.legend);
+    const sel = selectedPlayers.includes(p);
+    const cats = ['driving','irons','putting','accuracy','clutch'];
+    const bars = cats.map(c=>{
+      const v = p.ratings[c];
+      const max = p.legend ? 100 : 99;
+      return `<div class="rating-row">
+        <span class="rating-label">${c}</span>
+        <div class="rating-bar"><div class="rating-fill ${ratingColor(v)}" style="width:${v/max*100}%"></div></div>
+        <span class="rating-val">${v}</span>
+      </div>`;
+    }).join('');
+    return `<div class="player-card${p.legend?' legend':''}${sel?' selected':''}" onclick="togglePlayer(${all.indexOf(p)})">
+      <div class="card-name">${p.name}</div>
+      <div class="card-country">${p.country}</div>
+      <div class="overall-badge">${ov}</div>
+      <div class="rating-bars">${bars}</div>
+    </div>`;
+  }).join('');
+}
+
+function filterPlayers() { renderRoster(); }
+
+function setFilter(f, el) {
+  filterMode = f;
+  document.querySelectorAll('.pill').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  renderRoster();
+}
+
+function togglePlayer(idx) {
+  const all = [...allPlayers, ...customPlayers];
+  const p = all[idx];
+  if (!p) return;
+  const si = selectedPlayers.indexOf(p);
+  if (si >= 0) { selectedPlayers.splice(si,1); }
+  else {
+    if (selectedPlayers.length >= 50) { toast('Max 50 players'); return; }
+    selectedPlayers.push(p);
+  }
+  renderSelectionBar();
+  renderRoster();
+}
+
+function renderSelectionBar() {
+  const count = selectedPlayers.length;
+  document.getElementById('sel-count').textContent = `${count} selected`;
+  const slots = document.getElementById('sel-slots');
+  slots.innerHTML = selectedPlayers.slice(0,8).map((p,i)=>
+    `<div class="sel-slot">${p.name.split(' ').pop()}
+      <span class="remove" onclick="removeSelected(${i})">×</span>
+    </div>`
+  ).join('') + (count>8?`<span style="color:var(--muted);font-size:0.72rem;">+${count-8} more</span>`:'');
+  document.getElementById('go-setup-btn').disabled = count < 2;
+}
+
+function removeSelected(i) { selectedPlayers.splice(i,1); renderSelectionBar(); renderRoster(); }
+function clearSelection() { selectedPlayers=[]; renderSelectionBar(); renderRoster(); }
+function goToSetup() { if (selectedPlayers.length>=2) showScreen('setup'); }
+
+// ══════════════════════════════════════════
+// SETUP
+// ══════════════════════════════════════════
+function renderSetupScreen() {
+  const sel = document.getElementById('course-select');
+  sel.innerHTML = COURSES.map((c,i)=>`<option value="${i}">${c.name}</option>`).join('');
+  updateCourseInfo();
+  const list = document.getElementById('setup-player-list');
+  list.innerHTML = selectedPlayers.map(p=>`<div>• ${p.name} ${p.legend?'★':''} (${getOverall(p.ratings,p.legend)})</div>`).join('');
+}
+
+function setCourse() { gameConfig.course = COURSES[+document.getElementById('course-select').value]; updateCourseInfo(); }
+
+function updateCourseInfo() {
+  const c = gameConfig.course || COURSES[0];
+  const totalPar = c.par.reduce((a,b)=>a+b,0);
+  const totalYds = c.yds.reduce((a,b)=>a+b,0);
+  document.getElementById('course-info').innerHTML =
+    `<b>${c.name}</b><br>Par ${totalPar} &nbsp;·&nbsp; ${totalYds.toLocaleString()} yds<br>
+    ${c.par.map((p,i)=>`H${i+1}: Par ${p}`).join(' · ')}`;
+}
+
+function setMode(m) {
+  gameConfig.mode = m;
+  document.getElementById('mode-1v1').classList.toggle('active', m==='1v1');
+  document.getElementById('mode-tourney').classList.toggle('active', m==='tournament');
+}
+function setHoles(h) {
+  gameConfig.holes = h;
+  document.getElementById('holes-9').classList.toggle('active', h===9);
+  document.getElementById('holes-18').classList.toggle('active', h===18);
+}
+function setRounds(r) {
+  gameConfig.rounds = r;
+  [1,2,4].forEach(v=>document.getElementById('rounds-'+v).classList.toggle('active', v===r));
+}
+function setSimSpeed(s) {
+  gameConfig.simSpeed = s;
+  ['hole','one','watch'].forEach(v=>document.getElementById('speed-'+v).classList.toggle('active', v===s));
+}
+
+// ══════════════════════════════════════════
+// SIMULATION ENGINE
+// ══════════════════════════════════════════
+function rand(min,max){ return min + Math.random()*(max-min); }
+function gauss(mean,sd){ let u=0,v=0; while(!u)u=Math.random(); while(!v)v=Math.random(); return mean+sd*Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+
+function simulateHole(player, holeIdx, course) {
+  const par = course.par[holeIdx];
+  const yds = course.yds[holeIdx] || 400;
+  const r = player.ratings;
+  
+  // Base strokes from par and player skill
+  const drivSkill = r.driving/99;
+  const ironSkill = r.irons/99;
+  const puttSkill = r.putting/99;
+  const accSkill  = r.accuracy/99;
+  const clutchSkill = r.clutch/99;
+
+  // Par-specific base
+  let baseStrokeMean, baseStrokeSD;
+  if (par===3) { baseStrokeMean=par + (1-ironSkill)*1.2 + (1-puttSkill)*0.8; baseStrokeSD=0.7; }
+  else if (par===4) { baseStrokeMean=par + (1-drivSkill)*0.6 + (1-ironSkill)*0.7 + (1-puttSkill)*0.7; baseStrokeSD=0.75; }
+  else { baseStrokeMean=par + (1-drivSkill)*0.8 + (1-ironSkill)*0.5 + (1-puttSkill)*0.7; baseStrokeSD=0.8; }
+
+  // Clutch adjusts variance
+  const clutchAdj = (clutchSkill-0.5)*0.4;
+  baseStrokeSD *= (1 - clutchAdj*0.3);
+  baseStrokeMean -= clutchAdj*0.15;
+
+  // Accuracy penalty
+  const accPenalty = (1-accSkill)*0.5;
+  baseStrokeMean += accPenalty;
+
+  let strokes = Math.round(gauss(baseStrokeMean, baseStrokeSD));
+  strokes = Math.max(1, Math.min(par+4, strokes));
+
+  const diff = strokes - par;
+  let resultName, commentary;
+  if (diff <= -3) { resultName='albatross'; commentary=`Incredible albatross! ${player.name} makes history!`; }
+  else if (diff==-2) { resultName='eagle'; commentary=`Eagle! ${player.name} holes a magnificent shot!`; }
+  else if (diff==-1) { resultName='birdie'; commentary=`Birdie for ${player.name} — a confident finish.`; }
+  else if (diff==0) { resultName='par'; commentary=`Par. ${player.name} stays solid.`; }
+  else if (diff==1) { resultName='bogey'; commentary=`Bogey. ${player.name} drops a shot.`; }
+  else if (diff==2) { resultName='double'; commentary=`Double bogey. ${player.name} struggles on this hole.`; }
+  else { resultName='triple'; commentary=`${diff>0?'+'+diff:'E'} for ${player.name}. Tough hole.`; }
+
+  return { strokes, diff, par, resultName, commentary };
+}
+
+function simulateRound(player, course, holeCount) {
+  const holes = [];
+  for (let i=0;i<holeCount;i++) {
+    holes.push(simulateHole(player, i, course));
+  }
+  return holes;
+}
+
+// ══════════════════════════════════════════
+// TOURNAMENT
+// ══════════════════════════════════════════
+function startTournament() {
+  const players = selectedPlayers;
+  if (!players.length) { toast('Select players first!'); return; }
+  
+  const course = gameConfig.course || COURSES[0];
+  const holeCount = gameConfig.holes;
+  const rounds = gameConfig.rounds;
+
+  tourney = {
+    players: players.map(p=>({
+      ...p,
+      rounds: [],
+      scores: [],
+      total: 0,
+      toPar: 0,
+    })),
+    course, holeCount, rounds,
+    simRound: 0,
+    simHole: 0,
+    done: false,
+  };
+
+  // Pre-simulate all rounds
+  tourney.players.forEach(tp=>{
+    for (let r=0;r<rounds;r++) {
+      const holeResults = simulateRound(tp, course, holeCount);
+      tp.rounds.push(holeResults);
+      const roundTotal = holeResults.reduce((a,h)=>a+h.strokes,0);
+      tp.scores.push(roundTotal);
+      tp.total += roundTotal;
+    }
+    const parTotal = course.par.slice(0,holeCount).reduce((a,b)=>a+b,0) * rounds;
+    tp.toPar = tp.total - parTotal;
+  });
+
+  showScreen('results');
+  document.getElementById('results-title').textContent =
+    `${gameConfig.mode==='1v1'?'Match Play':'Tournament'} — ${course.name}`;
+
+  if (gameConfig.simSpeed==='watch') {
+    startWatchMode();
+  } else if (gameConfig.simSpeed==='one') {
+    startHoleByHoleMode();
+  } else {
+    // 9 at a time
+    startNineMode();
+  }
+}
+
+// ── Watch Mode ──
+let watchState = { currentRound:0, currentHole:0, playerIdx:0, revealed:{} };
+
+function startWatchMode() {
+  watchState = { currentRound:0, currentHole:0, playerIdx:0, revealed:{} };
+  document.getElementById('sim-panel').style.display='block';
+  document.getElementById('sim-next-btn').style.display='none';
+  
+  // reveal incrementally
+  const speed = ()=>{ const v=document.getElementById('sim-speed').value; return 1900-v; };
+  const speedLabel = document.getElementById('speed-label');
+  document.getElementById('sim-speed').oninput = function(){
+    const v=+this.value; speedLabel.textContent=v>1400?'Slow':v>800?'Medium':'Fast';
+  };
+
+  function step() {
+    const { currentRound, currentHole } = watchState;
+    if (currentRound >= tourney.rounds) { finishSim(); return; }
+    
+    const holeData = tourney.players.map(tp=>({ player:tp, result:tp.rounds[currentRound][currentHole] }));
+    revealHole(currentRound, currentHole, holeData);
+    
+    watchState.currentHole++;
+    if (watchState.currentHole >= tourney.holeCount) {
+      watchState.currentHole=0; watchState.currentRound++;
+    }
+    if (watchState.currentRound < tourney.rounds || watchState.currentHole < tourney.holeCount) {
+      watchInterval = setTimeout(step, speed());
+    } else { setTimeout(finishSim, 600); }
+  }
+  watchInterval = setTimeout(step, 400);
+}
+
+function startHoleByHoleMode() {
+  simHole=0;
+  document.getElementById('sim-panel').style.display='block';
+  document.getElementById('sim-next-btn').textContent='Next Hole →';
+  renderLeaderboard();
+}
+
+function startNineMode() {
+  simHole=0;
+  document.getElementById('sim-panel').style.display='block';
+  document.getElementById('sim-next-btn').textContent='Next 9 →';
+  renderLeaderboard();
+}
+
+const globalSimState = { round:0, hole:0 };
+
+function simNextHole() {
+  if (!tourney) return;
+  if (globalSimState.round >= tourney.rounds) { finishSim(); return; }
+  const holeData = tourney.players.map(tp=>({ player:tp, result:tp.rounds[globalSimState.round][globalSimState.hole] }));
+  revealHole(globalSimState.round, globalSimState.hole, holeData);
+  globalSimState.hole++;
+  if (globalSimState.hole >= tourney.holeCount) { globalSimState.hole=0; globalSimState.round++; }
+  if (globalSimState.round >= tourney.rounds) finishSim();
+}
+
+function simNext9() {
+  if (!tourney) return;
+  for (let i=0;i<9;i++) {
+    if (globalSimState.round >= tourney.rounds) { finishSim(); return; }
+    const holeData = tourney.players.map(tp=>({ player:tp, result:tp.rounds[globalSimState.round][globalSimState.hole] }));
+    revealHole(globalSimState.round, globalSimState.hole, holeData, true);
+    globalSimState.hole++;
+    if (globalSimState.hole >= tourney.holeCount) { globalSimState.hole=0; globalSimState.round++; }
+  }
+  if (globalSimState.round >= tourney.rounds) finishSim();
+}
+
+function simAll() {
+  if (!tourney) return;
+  while (globalSimState.round < tourney.rounds) {
+    const holeData = tourney.players.map(tp=>({ player:tp, result:tp.rounds[globalSimState.round][globalSimState.hole] }));
+    revealHole(globalSimState.round, globalSimState.hole, holeData, true);
+    globalSimState.hole++;
+    if (globalSimState.hole >= tourney.holeCount) { globalSimState.hole=0; globalSimState.round++; }
+  }
+  finishSim();
+}
+
+function revealHole(round, hole, holeData, silent=false) {
+  const course = tourney.course;
+  const par = course.par[hole];
+  const yds = course.yds[hole];
+  const holeNum = hole+1;
+  
+  if (!silent) {
+    document.getElementById('sim-hole-num').textContent = holeNum;
+    document.getElementById('sim-hole-desc').textContent =
+      `Round ${round+1} · Hole ${holeNum} — Par ${par} — ${yds} yds`;
+    const pct = ((round*tourney.holeCount+hole+1)/(tourney.rounds*tourney.holeCount)*100).toFixed(0);
+    document.getElementById('sim-progress').style.width = pct+'%';
+
+    // best commentary
+    const best = holeData.reduce((a,b)=>a.result.diff<b.result.diff?a:b);
+    document.getElementById('sim-commentary').textContent = best.result.commentary;
+  }
+
+  // Add to feed
+  const feed = document.getElementById('hole-feed');
+  if (!silent && holeData.length <= 8) {
+    const rows = holeData.map(h=>{
+      const cls = {eagle:'eagle',birdie:'birdie',par:'par-made',bogey:'bogey',double:'double',albatross:'eagle'}[h.result.resultName]||'triple';
+      const diff = h.result.diff;
+      const diffStr = diff===0?'E':diff>0?'+'+diff:''+diff;
+      return `<div class="hole-result-row">
+        <span class="hr-name">${h.player.name}</span>
+        <span class="hr-strokes ${cls}">${h.result.strokes}</span>
+        <span style="font-size:0.7rem; color:var(--muted);">Par ${par}</span>
+        <span class="hr-result ${diff<0?'score-under':diff>0?'score-over':'score-even'}">${diffStr}</span>
+        <span class="hr-desc">${h.result.resultName.charAt(0).toUpperCase()+h.result.resultName.slice(1)}</span>
+      </div>`;
+    }).join('');
+    feed.insertAdjacentHTML('afterbegin',
+      `<div style="margin-bottom:12px; border:1px solid var(--border); border-radius:6px; overflow:hidden;">
+        <div style="background:var(--bg3); padding:7px 12px; font-size:0.75rem; color:var(--gold);">
+          Rd ${round+1} · Hole ${holeNum} — Par ${par}
+        </div>${rows}</div>`);
+  }
+
+  renderLeaderboard();
+}
+
+function finishSim() {
+  document.getElementById('sim-panel').style.display='none';
+  tourney.done = true;
+  renderLeaderboard();
+  toast('Round complete! 🏆');
+}
+
+// ══════════════════════════════════════════
+// LEADERBOARD
+// ══════════════════════════════════════════
+function renderLeaderboard() {
+  if (!tourney) return;
+  const sorted = [...tourney.players].sort((a,b)=>a.toPar-b.toPar || a.total-b.total);
+  const rows = document.getElementById('leaderboard-rows');
+  rows.innerHTML = sorted.map((tp,i)=>{
+    const pos = i+1;
+    const topCls = pos<=3?' top3':'';
+    const diff = tp.toPar;
+    const diffStr = diff===0?'E':diff>0?'+'+diff:''+diff;
+    const diffCls = diff<0?'score-under':diff>0?'score-over':'score-even';
+    const r1 = tp.scores[0]||'–';
+    const r2 = tp.scores[1]||'–';
+    return `<div class="lb-row${i===0&&tourney.done?' highlight':''}" onclick="showHoleByHole(${tourney.players.indexOf(tp)})">
+      <span class="lb-pos${topCls}">${pos<=3?['🥇','🥈','🥉'][pos-1]:pos}</span>
+      <span class="lb-name">${tp.name}${tp.legend?'<span class="is-legend">★ Legend</span>':''}</span>
+      <span class="lb-score hide-sm">${r1}</span>
+      <span class="lb-score hide-sm">${r2}</span>
+      <span class="lb-score">${tp.total||'–'}</span>
+      <span class="lb-score ${diffCls}">${tp.total?diffStr:'–'}</span>
+    </div>`;
+  }).join('');
+}
+
+function showHoleByHole(idx) {
+  const tp = tourney.players[idx];
+  if (!tp || !tp.rounds.length) return;
+  document.getElementById('hbh-name').textContent = tp.name;
+  document.getElementById('hole-by-hole-wrap').style.display='block';
+  
+  const course = tourney.course;
+  const hc = tourney.holeCount;
+  const pars = course.par.slice(0,hc);
+  const front = pars.slice(0,9); const back = pars.slice(9);
+  
+  let html = '<thead><tr><th>Hole</th>';
+  for(let i=1;i<=hc;i++) html+=`<th class="hole-num">${i}</th>`;
+  html+='<th>Total</th></tr></thead><tbody>';
+  html+='<tr class="par-row"><td>Par</td>'+pars.map(p=>`<td>${p}</td>`).join('')+`<td>${pars.reduce((a,b)=>a+b,0)}</td></tr>`;
+  
+  tp.rounds.forEach((round,ri)=>{
+    const strokes = round.map(h=>h.strokes);
+    const diffs = round.map(h=>h.diff);
+    html+=`<tr><td style="color:var(--muted)">R${ri+1}</td>`;
+    strokes.forEach((s,i)=>{
+      const d=diffs[i];
+      const cls=d<=-2?'eagle':d==-1?'birdie':d==0?'par-made':d==1?'bogey':d==2?'double':'triple';
+      html+=`<td class="${cls}">${s}</td>`;
+    });
+    html+=`<td style="font-weight:bold">${strokes.reduce((a,b)=>a+b,0)}</td></tr>`;
+  });
+  html+='</tbody>';
+  document.getElementById('hbh-table').innerHTML = html;
+}
+
+// ══════════════════════════════════════════
+// CREATE PLAYER
+// ══════════════════════════════════════════
+let cpType = 'current';
+const cpRatings = {driving:80,irons:80,putting:80,accuracy:80,clutch:80};
+
+function setCPType(t) {
+  cpType=t;
+  document.getElementById('cp-type-current').classList.toggle('active',t==='current');
+  document.getElementById('cp-type-legend').classList.toggle('active',t==='legend');
+  renderCPSliders();
+}
+
+function renderCPSliders() {
+  const max = cpType==='legend'?100:99;
+  const cats = ['driving','irons','putting','accuracy','clutch'];
+  document.getElementById('cp-sliders').innerHTML = cats.map(c=>`
+    <div class="rating-slider">
+      <label>${c}</label>
+      <input type="range" min="40" max="${max}" value="${cpRatings[c]}"
+        oninput="cpRatings['${c}']=+this.value; updateCPOverall()">
+      <span class="rval" id="cpv-${c}">${cpRatings[c]}</span>
+    </div>
+  `).join('');
+  updateCPOverall();
+}
+
+function updateCPOverall() {
+  const cats = ['driving','irons','putting','accuracy','clutch'];
+  cats.forEach(c=>{
+    const el = document.getElementById('cpv-'+c);
+    if(el) el.textContent=cpRatings[c];
+  });
+  const ov = Math.round(Object.values(cpRatings).reduce((a,b)=>a+b,0)/5);
+  document.getElementById('cp-overall').innerHTML = `<span class="label">Overall Rating</span>${ov}`;
+}
+
+function createPlayer() {
+  const name = document.getElementById('cp-name').value.trim();
+  const country = document.getElementById('cp-country').value.trim() || '🌍 INT';
+  if (!name) { toast('Enter a player name!'); return; }
+  const p = {
+    name, country,
+    ratings: {...cpRatings},
+    legend: cpType==='legend',
+    custom: true,
+  };
+  customPlayers.push(p);
+  allPlayers = [...CURRENT_PLAYERS,...LEGEND_PLAYERS,...customPlayers];
+  toast(`${name} added to roster!`);
+  document.getElementById('cp-name').value='';
+  document.getElementById('cp-country').value='';
+  renderRoster();
+  showScreen('roster');
+}
+
+// ══════════════════════════════════════════
+// TOAST
+// ══════════════════════════════════════════
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className='toast'; t.textContent=msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(), 2600);
+}
+
+// ══════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════
+function init() {
+  renderRoster();
+  renderCPSliders();
+  
+  // Update speed label
+  document.getElementById('sim-speed').oninput = function(){
+    const v=+this.value;
+    document.getElementById('speed-label').textContent=v>1400?'Slow':v>800?'Medium':'Fast';
+  };
+  
+  // Object.assign shim
+  Object.assign(globalSimState, {round:0, hole:0});
+}
+
+init();
+</script>
+</body>
+</html>
